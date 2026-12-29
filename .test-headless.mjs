@@ -1013,6 +1013,9 @@ const man = manRes.ok ? await manRes.json() : null;
 const swRes = await fetch(new URL('sw.js', REAL));
 const swText = swRes.ok ? await swRes.text() : '';
 check('PWA: manifest, iconițe și service worker', manRes.ok && !!man && man.name === 'Aproape!' && man.display === 'standalone' && man.icons.some(i => i.sizes === '192x192' && i.src === 'icon-192.png') && man.icons.some(i => i.sizes === '512x512' && i.src === 'icon-512.png') && pwaPage.link === 'manifest.json' && swRes.ok && swText.includes("addEventListener('fetch'"), { pwaPage, man, swOk: swRes.ok });
+const idxRes = await fetch(new URL('index.html', REAL));
+const idxText = idxRes.ok ? await idxRes.text() : '';
+check('PWA: actualizare automată (sw fără cache vechi, pagina verifică versiunea)', swText.includes("cache: 'no-store'") && swText.includes("cache: 'reload'") && idxText.includes("updateViaCache: 'none'") && idxText.includes("addEventListener('controllerchange'") && idxText.includes("fetch('index.html', { method: 'HEAD'"), { swOk: swRes.ok, idxOk: idxRes.ok });
 
 await send('Page.navigate', { url: PAGE });
 await sleep(700);

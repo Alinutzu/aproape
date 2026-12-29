@@ -1,11 +1,14 @@
 // Service worker pentru Aproape: jocul merge și fără internet.
-// Strategie: întâi rețeaua (ca să prindă versiunea nouă), apoi cache-ul.
-const CACHE = 'aproape-v1';
+// Strategie: întâi rețeaua (fără cache-ul HTTP, ca update-urile să ajungă imediat), apoi cache-ul.
+const CACHE = 'aproape-v2';
 const ASSETS = ['./', './index.html', './manifest.json', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', (e) => {
   e.waitUntil(
-    caches.open(CACHE).then((c) => c.addAll(ASSETS)).then(() => self.skipWaiting())
+    // la instalare luăm fișierele proaspete din rețea, nu din cache-ul HTTP
+    caches.open(CACHE)
+      .then((c) => c.addAll(ASSETS.map((u) => new Request(u, { cache: 'reload' }))))
+      .then(() => self.skipWaiting())
   );
 });
 
@@ -24,7 +27,7 @@ self.addEventListener('fetch', (e) => {
   if (url.origin !== self.location.origin) return;
 
   e.respondWith(
-    fetch(req)
+    fetch(req, { cache: 'no-store' })
       .then((res) => {
         if (res && res.ok) {
           const copy = res.clone();

@@ -1322,12 +1322,42 @@
     requestAnimationFrame(frame);
   }
 
-  // --- PWA: instalare și funcționare offline ---
+  // --- PWA: instalare, funcționare offline și actualizare automată ---
   if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
+    const hadController = !!navigator.serviceWorker.controller;
+    let swReloaded = false;
+    navigator.serviceWorker.addEventListener('controllerchange', () => {
+      // un service worker nou a preluat pagina: reîncărcăm ca să prindem versiunea nouă
+      if (swReloaded || !hadController) return;
+      swReloaded = true;
+      location.reload();
+    });
     window.addEventListener('load', () => {
-      navigator.serviceWorker.register('sw.js').catch(() => {});
+      navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then((reg) => {
+        const check = () => { if (document.visibilityState === 'visible') reg.update().catch(() => {}); };
+        document.addEventListener('visibilitychange', check);
+        window.addEventListener('pageshow', check);
+      }).catch(() => {});
     });
   }
+
+  // Telefonul ține pagina veche în memorie când revii în joc. Comparăm ETag-ul paginii
+  // cu cel de la încărcare; dacă e altul, există o versiune nouă și reîncărcăm.
+  let pageEtag = null;
+  function checkPageFresh() {
+    if (!/^https?:$/.test(location.protocol)) return;
+    fetch('index.html', { method: 'HEAD', cache: 'no-store' }).then((r) => {
+      const e = r.headers.get('etag');
+      if (!e) return;
+      if (!pageEtag) { pageEtag = e; return; }
+      if (e !== pageEtag) location.reload();
+    }).catch(() => {});
+  }
+  checkPageFresh();
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') checkPageFresh();
+  });
+  window.addEventListener('pageshow', checkPageFresh);
 
   // --- start ---
   resize();
