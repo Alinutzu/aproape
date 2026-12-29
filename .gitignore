@@ -1,0 +1,14 @@
+# Documente de lucru: rămân doar local
+*.md
+
+# Capturi și fișiere trecute ale testului
+.shots/
+test.html
+
+# Copii de siguranță și fișiere temporare
+*.bak
+*.log
+*~
+.DS_Store
+Thumbs.db
+node_modules/

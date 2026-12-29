@@ -1,0 +1,1339 @@
+<!doctype html>
+<html lang="ro">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Aproape!</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230d0f13'/%3E%3Crect x='8' y='26' width='48' height='12' rx='6' fill='%23232730'/%3E%3Crect x='24' y='21' width='16' height='22' rx='5' fill='%233ddc84'/%3E%3Crect x='12' y='18' width='5' height='28' rx='2.5' fill='%23f4f6fb'/%3E%3C/svg%3E">
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#0d0f13">
+<link rel="apple-touch-icon" href="icon-192.png">
+<style>
+  :root {
+    --bg:#0d0f13; --track:#232730; --target:#3ddc84; --bar:#f4f6fb;
+    --near:#ffd24a; --miss:#ff5c5c; --text:#e9ecf2; --dim:#8b93a3; --blue:#4ab3ff;
+  }
+  * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html, body { margin:0; height:100%; overflow:hidden; background:var(--bg); color:var(--text);
+    font-family:system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; user-select:none; touch-action:manipulation; }
+  #app { position:fixed; inset:0; display:flex; flex-direction:column; }
+  #hud { display:flex; justify-content:space-between; padding:18px 22px 0; font-size:15px; line-height:1.3; }
+  #hud .big { font-size:26px; font-weight:800; letter-spacing:.5px; }
+  #hud .dim { color:var(--dim); font-size:13px; }
+  #hud .right { text-align:right; }
+  #stage { flex:1; position:relative; min-height:0; }
+  canvas { width:100%; height:100%; display:block; }
+  #msg { position:absolute; inset:0; display:flex; flex-direction:column; align-items:center;
+    justify-content:flex-start; text-align:center; pointer-events:none;
+    padding:clamp(12px, 7vh, 60px) 16px 0; }
+  #msg .line1 { font-weight:900; line-height:1; letter-spacing:1px; }
+  #msg .line2 { margin-top:12px; color:var(--dim); font-size:20px; font-weight:700; }
+  #msg .line3 { margin-top:10px; color:var(--text); font-size:clamp(15px, 3.4vw, 19px); font-weight:600; font-style:italic; opacity:.8; max-width:30ch; }
+  #msg .line4 { margin-top:12px; color:var(--near); font-size:15px; font-weight:800; letter-spacing:.4px; opacity:.95; }
+  .show-near .line1 { color:var(--near); font-size:clamp(48px, 14vw, 124px); text-shadow:0 0 44px rgba(255,210,74,.35); }
+  .show-near .line2 { color:var(--near); }
+  .show-miss .line1 { color:var(--miss); font-size:clamp(36px, 9vw, 72px); }
+  .show-hit .line1 { color:var(--target); font-size:clamp(30px, 7vw, 56px); }
+  .show-hit .line2 { color:var(--target); }
+  .show-idle .line1 { font-size:clamp(44px, 11vw, 96px); }
+  #bottom { position:absolute; left:0; right:0; bottom:14px; display:flex; flex-direction:column; align-items:center; gap:8px; padding:0 12px; pointer-events:none; }
+  #sub { color:var(--dim); font-size:14px; text-align:center; }
+  #levels { display:flex; flex-wrap:wrap; justify-content:center; gap:8px; max-width:100%; }
+  #bottom button { pointer-events:auto; font-family:inherit; cursor:pointer; }
+  #levels button { width:34px; height:34px; border-radius:10px; border:1px solid #2c323d; background:#151920; color:var(--dim); font-weight:700; font-size:15px; }
+  #levels button.done { border-color:var(--target); color:var(--target); }
+  #levels button.cur { background:var(--text); color:#0d0f13; border-color:var(--text); }
+  #levels button:disabled { opacity:.3; cursor:default; }
+  #tools { display:flex; flex-wrap:wrap; justify-content:center; gap:8px; }
+  #tools button { padding:8px 14px; border-radius:10px; border:1px solid #2c323d; background:#151920; color:var(--text); font-weight:700; font-size:14px; }
+  #tools button:disabled { opacity:.35; cursor:default; }
+  #tools button.on { border-color:var(--blue); color:var(--blue); }
+  #toast { display:none; max-width:100%; text-align:center; color:var(--target); font-size:13px; font-weight:700; padding:6px 12px; border-radius:10px; background:#151920; border:1px solid #2c323d; word-break:break-word; }
+  #toast.on { display:block; }
+  #collection { position:absolute; inset:0; z-index:5; display:flex; align-items:center; justify-content:center; background:rgba(13,15,19,.78); padding:16px; }
+  #collection[hidden] { display:none; }
+  #collection .panel { width:min(360px, 100%); max-height:86%; overflow:auto; background:#151920; border:1px solid #2c323d; border-radius:16px; padding:16px 18px; }
+  #collection .head { display:flex; justify-content:space-between; align-items:baseline; gap:10px; font-weight:800; letter-spacing:.4px; margin-bottom:8px; }
+  #collection .head span:last-child { color:var(--dim); font-size:13px; }
+  #collection .row { display:flex; align-items:baseline; gap:10px; padding:7px 0; border-bottom:1px solid #20252e; font-size:15px; }
+  #collection .row:last-child { border-bottom:0; }
+  #collection .row .p { width:44px; color:var(--dim); font-size:13px; font-variant-numeric:tabular-nums; }
+  #collection .row .n { flex:1; color:#5c6373; }
+  #collection .row.own .n { color:var(--near); font-weight:700; }
+  #collection .row .s { width:16px; text-align:right; color:var(--near); }
+  #collection button { margin-top:12px; width:100%; padding:10px; border-radius:10px; border:1px solid #2c323d; background:#1c212b; color:var(--text); font-family:inherit; font-weight:700; font-size:14px; cursor:pointer; }
+  /* ecrane mici pe verticală (telefon culcat): texte mai mici, ca mesajul să nu intre peste pistă și butoane */
+  @media (max-height: 520px) {
+    #hud { padding:10px 16px 0; font-size:13px; }
+    #hud .big { font-size:20px; }
+    #hud .dim { font-size:11px; }
+    #msg { padding-top:6px; }
+    #msg .line2 { margin-top:6px; font-size:16px; }
+    #msg .line3 { margin-top:4px; font-size:15px; }
+    #msg .line4 { margin-top:4px; font-size:13px; }
+    .show-near .line1 { font-size:clamp(32px, 10vh, 56px); }
+    .show-miss .line1 { font-size:clamp(26px, 7.5vh, 44px); }
+    .show-hit .line1 { font-size:clamp(22px, 6vh, 38px); }
+    .show-idle .line1 { font-size:clamp(30px, 9.5vh, 52px); }
+    #bottom { bottom:8px; gap:6px; padding:0 8px; }
+    #sub { font-size:13px; }
+    #levels button { width:30px; height:30px; border-radius:8px; font-size:14px; }
+    #tools button { padding:6px 10px; font-size:13px; }
+    #collection .panel { max-height:92%; padding:12px 16px; }
+  }
+  /* și mai scund (ex. 568×320): încă puțin mai mic, ca bara să nu acopere textul */
+  @media (max-height: 340px) {
+    #msg { padding-top:2px; }
+    #msg .line2 { margin-top:3px; font-size:15px; }
+    #msg .line3 { margin-top:3px; font-size:14px; }
+    #msg .line4 { margin-top:3px; font-size:12px; }
+    .show-near .line1 { font-size:clamp(28px, 9vh, 44px); }
+    .show-idle .line1 { font-size:clamp(26px, 8.5vh, 42px); }
+    .show-miss .line1 { font-size:clamp(24px, 7vh, 38px); }
+    .show-hit .line1 { font-size:clamp(20px, 5.5vh, 34px); }
+  }
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="hud">
+    <div><div class="big" id="progress">0/3</div><div class="dim" id="levelLab"></div></div>
+    <div class="right"><div class="big" id="nearBest">—</div><div class="dim" id="best"></div></div>
+  </div>
+  <div id="stage">
+    <canvas id="cv"></canvas>
+    <div id="msg"><div class="line1"></div><div class="line2"></div><div class="line3"></div><div class="line4"></div></div>
+    <div id="bottom">
+      <div id="toast" role="status" aria-live="polite"></div>
+      <div id="sub"></div>
+      <div id="levels"></div>
+      <div id="tools">
+        <button type="button" id="daily"></button>
+        <button type="button" id="share" hidden></button>
+        <button type="button" id="brake" disabled></button>
+        <button type="button" id="sound" aria-pressed="true"></button>
+        <button type="button" id="collectionBtn"></button>
+        <button type="button" id="lang"></button>
+      </div>
+    </div>
+    <div id="collection" hidden>
+      <div class="panel" role="dialog" aria-modal="true" aria-labelledby="colHead">
+        <div class="head"><span id="colHead"></span><span id="colCount"></span></div>
+        <div id="colList"></div>
+        <button type="button" id="colClose"></button>
+      </div>
+    </div>
+  </div>
+</div>
+<script>
+(() => {
+  'use strict';
+
+  const cv = document.getElementById('cv');
+  const ctx = cv.getContext('2d');
+  const progressEl = document.getElementById('progress');
+  const levelLabEl = document.getElementById('levelLab');
+  const nearBestEl = document.getElementById('nearBest');
+  const bestEl = document.getElementById('best');
+  const msgEl = document.getElementById('msg');
+  const line1 = msgEl.querySelector('.line1');
+  const line2 = msgEl.querySelector('.line2');
+  const line3 = msgEl.querySelector('.line3');
+  const subEl = document.getElementById('sub');
+  const dotsEl = document.getElementById('levels');
+  const brakeBtn = document.getElementById('brake');
+  const soundBtn = document.getElementById('sound');
+  const langBtn = document.getElementById('lang');
+  const line4 = msgEl.querySelector('.line4');
+  const toastEl = document.getElementById('toast');
+  const dailyBtn = document.getElementById('daily');
+  const shareBtn = document.getElementById('share');
+  const colBtn = document.getElementById('collectionBtn');
+  const collectionEl = document.getElementById('collection');
+  const colHeadEl = document.getElementById('colHead');
+  const colCountEl = document.getElementById('colCount');
+  const colListEl = document.getElementById('colList');
+  const colCloseEl = document.getElementById('colClose');
+
+  const LS_LANG = 'aproape_lang';
+  const LS_LEVEL = 'aproape_level';
+  const LS_BEST = 'aproape_best_run';
+  const LS_NEAR = 'aproape_best_near';
+  const LS_TITLES = 'aproape_titles';
+  const LS_DAILY = 'aproape_daily';
+  const LS_SOUND = 'aproape_sound';
+  const MAX_LEVEL = 999; // ultimul nivel generat
+
+  // număr întreg sigur dintr-o valoare din stocare (poate fi stricată)
+  const readInt = (v, lo, hi, def) => {
+    const n = Math.floor(Number(v));
+    return Number.isFinite(n) && n >= lo && n <= hi ? n : def;
+  };
+
+  // localStorage poate lipsi sau da eroare (mod privat, stocare blocată): jocul merge înainte
+  const ls = {
+    get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
+    set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
+  };
+
+  // Niveluri: fiecare adaugă o regulă nouă
+  const LEVELS = [
+    { ro: 'Încălzire', en: 'Warm-up', hits: 3, base: 0.55, width0: 0.30, shrink: 0.95, up: 1.02,  rhythm: false },
+    { ro: 'Ritmul',    en: 'Rhythm',  hits: 5, base: 0.55, width0: 0.26, shrink: 0.92, up: 1.04,  rhythm: true,
+      rule: { ro: 'Viteza are ritm: încet la capete, repede la mijloc.', en: 'Speed has rhythm: slow at the ends, fast in the middle.' } },
+    { ro: 'Alunecă',   en: 'Slide',   hits: 6, base: 0.60, width0: 0.24, shrink: 0.90, up: 1.045, rhythm: true, moveAfter: 2,
+      rule: { ro: 'După 2 reușite, ținta se plimbă.', en: 'After 2 hits, the target starts to slide.' } },
+    { ro: 'Sare',      en: 'Jump',    hits: 7, base: 0.62, width0: 0.24, shrink: 0.90, up: 1.045, rhythm: true, jump: true,
+      rule: { ro: 'Ținta sare o dată pe rundă.', en: 'The target jumps once per round.' } },
+    { ro: 'Două',      en: 'Double',  hits: 6, base: 0.58, width0: 0.26, shrink: 0.95, up: 1.04,  rhythm: true, double: true,
+      rule: { ro: 'Două bare. Amândouă trebuie în țintă.', en: 'Two bars. Both must be in the target.' } },
+    { ro: 'Ulei',      en: 'Grease',  hits: 6, base: 0.63, width0: 0.23, shrink: 0.90, up: 1.05,  rhythm: true, slide: true,
+      rule: { ro: 'Bara alunecă 6% după ce apeși. Țintește mai devreme.', en: 'The bar slides 6% after you tap. Aim early.' } },
+    { ro: 'Fricos',    en: 'Shy',     hits: 6, base: 0.65, width0: 0.23, shrink: 0.90, up: 1.05,  rhythm: true, shy: true,
+      rule: { ro: 'Ținta fuge de bară. Încolțește-o la margine.', en: 'The target runs from the bar. Corner it at the edge.' } },
+    { ro: 'Inima',     en: 'Heartbeat', hits: 6, base: 0.64, width0: 0.20, shrink: 0.90, up: 1.05, rhythm: true, heart: true,
+      rule: { ro: 'Ținta respiră: crește și scade.', en: 'The target breathes: it grows and shrinks.' } },
+    { ro: 'Plictisit', en: 'Bored',   hits: 6, base: 0.64, width0: 0.23, shrink: 0.90, up: 1.05,  rhythm: true, bounceJump: true, passJump: true,
+      rule: { ro: 'Ținta te părăsește dacă treci pe lângă ea sau când bara lovește marginea.', en: 'The target leaves if you pass it, or when the bar hits the wall.' } },
+    { ro: 'Ceas',      en: 'Clock',   hits: 7, base: 0.70, width0: 0.22, shrink: 0.90, up: 1.05,  rhythm: true, clock: 1.6,
+      rule: { ro: 'Ai 1,6 secunde pe rundă. Nu adormi.', en: 'You have 1.6 seconds per round. Do not fall asleep.' } },
+    { ro: 'Ac',        en: 'Needle',  hits: 4, base: 0.58, width0: 0.05, shrink: 1.0,  up: 1.03,  rhythm: true,
+      rule: { ro: 'Ținta e un ac. Doar 4 reușite.', en: 'The target is a needle. Only 4 hits.' } },
+    { ro: 'Haos',      en: 'Chaos',   hits: 8, base: 0.62, width0: 0.26, shrink: 0.94, up: 1.045, rhythm: true, slide: true, heart: true, bounceJump: true,
+      rule: { ro: 'Totul deodată: ulei, inimă, sărituri.', en: 'Everything at once: grease, heartbeat, jumps.' } }
+  ];
+
+  // Reguli pentru nivelurile generate (13 în sus)
+  const RULES = {
+    moving: { ro: 'Alunecă', en: 'Slide', text: { ro: 'După 2 reușite, ținta se plimbă.', en: 'After 2 hits, the target slides.' } },
+    jump:   { ro: 'Sare', en: 'Jump', text: { ro: 'Ținta sare o dată pe rundă.', en: 'The target jumps once per round.' } },
+    double: { ro: 'Două', en: 'Double', text: { ro: 'Două bare. Amândouă în țintă.', en: 'Two bars. Both in the target.' } },
+    slide:  { ro: 'Ulei', en: 'Grease', text: { ro: 'Bara alunecă după ce apeși.', en: 'The bar slides after you tap.' } },
+    shy:    { ro: 'Fricos', en: 'Shy', text: { ro: 'Ținta fuge de bară.', en: 'The target runs from the bar.' } },
+    heart:  { ro: 'Inima', en: 'Heartbeat', text: { ro: 'Ținta respiră.', en: 'The target breathes.' } },
+    bored:  { ro: 'Plictisit', en: 'Bored', text: { ro: 'Ținta se mută la săritura de perete și pleacă dacă o ratezi.', en: 'The target moves on wall bounce and leaves if you pass it.' } },
+    clock:  { ro: 'Ceas', en: 'Clock', text: { ro: 'Ai 1,6 secunde pe rundă.', en: 'You have 1.6 seconds per round.' } },
+    needle: { ro: 'Ac', en: 'Needle', text: { ro: 'Ținta are doar 5%.', en: 'The target is only 5%.' } }
+  };
+  const CLASH = {
+    double: ['moving', 'jump', 'bored', 'shy', 'needle'],
+    shy: ['moving', 'double'],
+    moving: ['shy', 'double'],
+    jump: ['double'],
+    bored: ['double'],
+    needle: ['moving', 'jump', 'double', 'slide', 'shy', 'heart', 'bored', 'clock']
+  };
+
+  function seeded(n) {
+    let s = (Math.imul(n, 2654435761) + 12345) >>> 0;
+    return () => { s = (Math.imul(s, 1664525) + 1013904223) >>> 0; return s / 4294967296; };
+  }
+
+  function joinName(picked, lg) {
+    const w = picked.map(r => RULES[r][lg]);
+    if (w.length === 1) return w[0];
+    if (w.length === 2) return lg === 'ro' ? w[0] + ' cu ' + w[1].toLowerCase() : w[0] + ' with ' + w[1].toLowerCase();
+    return w[0] + ', ' + w[1].toLowerCase() + (lg === 'ro' ? ' și ' : ' and ') + w[2].toLowerCase();
+  }
+
+  // Nivelurile generate normal (fără sămânță dată): ținem minte combinația de reguli,
+  // ca să nu iasă același nume în niveluri apropiate.
+  const genRuleKeys = new Map();
+
+  // Un nivel generat: numele vine din numărul nivelului, deci toți au același nivel N
+  function genLevel(n, seed) {
+    const d = n - LEVELS.length;
+    const rnd = seeded(seed == null ? n : seed);
+    let count = d <= 4 ? 1 : d <= 7 ? 2 : 3;
+    const lvlSeed = seed == null ? n : seed;
+    const keyOf = (arr) => arr.slice().sort().join('+');
+    const recentKeys = new Set();
+    if (seed == null) {
+      for (let k = Math.max(LEVELS.length + 1, n - 12); k < n; k++) {
+        if (!genRuleKeys.has(k)) genLevel(k);
+        recentKeys.add(genRuleKeys.get(k));
+      }
+    }
+    let picked = [];
+    // „Ac” are o tragere separată, ca să nu rămână blocat pe primele valori ale lui rnd()
+    const isNeedle = count === 1 && seeded((lvlSeed ^ 0xc2b2ae35) >>> 0)() < 0.2;
+    if (isNeedle) picked.push('needle');
+    else {
+      for (let attempt = 0; attempt < 8; attempt++) {
+        const arr = ['moving', 'jump', 'double', 'slide', 'shy', 'heart', 'bored', 'clock'];
+        for (let i = arr.length - 1; i > 0; i--) {
+          const j = Math.floor(rnd() * (i + 1));
+          const tmp = arr[i]; arr[i] = arr[j]; arr[j] = tmp;
+        }
+        picked = [];
+        for (const r of arr) {
+          if (picked.length >= count) break;
+          const bad = picked.some(p => (CLASH[r] || []).includes(p) || (CLASH[p] || []).includes(r));
+          if (!bad) picked.push(r);
+        }
+        if (!picked.length) picked.push('jump');
+        if (recentKeys.size === 0 || !recentKeys.has(keyOf(picked))) break;
+      }
+    }
+    if (seed == null) genRuleKeys.set(n, keyOf(picked));
+    let base = Math.min(0.80, 0.62 + 0.008 * d);
+    let width0 = Math.max(0.12, 0.24 - 0.005 * d);
+    let shrink = Math.max(0.86, 0.90 - 0.002 * d);
+    const up = Math.min(1.07, 1.05 + 0.001 * d);
+    let hits = Math.min(9, 6 + Math.floor((d - 1) / 3));
+    const needle = picked.includes('needle');
+    if (needle) { width0 = 0.05; hits = 4; shrink = 1; base = Math.min(0.66, 0.58 + 0.005 * d); }
+    if (picked.includes('double')) { width0 = Math.max(0.24, width0); hits = Math.min(hits, 5); }
+    if (picked.includes('clock')) base = Math.min(base, 0.74);
+    // ca sa se poata termina: ultima tinta nu sub 7% din pista (Ac rămâne la 5% și nu se micșorează)
+    if (!needle && hits > 1) {
+      const minShrink = Math.pow(0.07 / width0, 1 / (hits - 1));
+      shrink = Math.max(shrink, Math.min(0.99, minShrink));
+    }
+    return {
+      ro: joinName(picked, 'ro'), en: joinName(picked, 'en'),
+      hits, base, width0, shrink, up, rhythm: true,
+      moveAfter: picked.includes('moving') ? 2 : 0,
+      jump: picked.includes('jump'),
+      double: picked.includes('double'),
+      slide: picked.includes('slide'),
+      shy: picked.includes('shy'),
+      heart: picked.includes('heart'),
+      bounceJump: picked.includes('bored'),
+      passJump: picked.includes('bored'),
+      clock: picked.includes('clock') ? 1.6 : 0,
+      rule: { ro: picked.map(r => RULES[r].text.ro).join(' '), en: picked.map(r => RULES[r].text.en).join(' ') }
+    };
+  }
+
+  const levelCache = new Map();
+  let dailyCur = null; // nivelul zilei, când îl joci (nu se ia din levelCache)
+  function levelDef(n) {
+    if (dailyCur && dailyCur.n === n) return dailyCur.def;
+    if (n <= LEVELS.length) return LEVELS[n - 1];
+    if (!levelCache.has(n)) levelCache.set(n, genLevel(n));
+    return levelCache.get(n);
+  }
+
+  const I18N = {
+    ro: {
+      docTitle: 'Aproape!',
+      title: 'APROAPE',
+      idleLine2: 'Oprește bara în zona verde.',
+      tapStart: 'Apasă / atinge ca să începi',
+      tapStop: 'Apasă / atinge ca să oprești bara',
+      hit: 'BUN!',
+      hit2: n => n > 1 ? n + ' la rând' : '',
+      near: 'APROAPE!',
+      miss: 'RATARE',
+      missBare: 'RATARE.',
+      clear: 'NIVEL TRECUT',
+      win: 'AI TERMINAT',
+      win2: 'nivelurile făcute de mână',
+      win3: 'De acum încolo, nivelurile le face mașina.',
+      winAll: 'AI TERMINAT',
+      winAll2: 'toate cele 999 de niveluri',
+      winAll3: 'Nu mai rămâne nimic de deblocat.',
+      timeout: 'RATARE',
+      sleep: 'ai adormit',
+      levelLab: (n, name) => 'Nivelul ' + n + ' · ' + name,
+      bestLine: b => 'cel mai aproape · record ' + b + ' la rând',
+      levelAria: n => 'Nivelul ' + n,
+      prevPage: 'Pagina anterioară',
+      nextPage: 'Pagina următoare',
+      sound: 'Sunet',
+      soundOff: 'Fără sunet',
+      soundTitle: 'Oprește sunetul',
+      soundTitleOff: 'Pornește sunetul',
+      next: name => 'Urmează: ' + name,
+      cont: 'apasă / atinge ca să continui',
+      again: 'apasă / atinge ca să începi din nou',
+      retry: (n, name, s, hits) => 'Nivelul ' + n + ' · ' + name + ' — ' + s + '/' + hits + ' — apasă / atinge ca să reiei',
+      brake: 'Frâna',
+      brakeOn: 'Frâna…',
+      langBtn: 'EN',
+      daily: 'Ziua',
+      dailyTitle: name => 'Nivelul zilei: ' + name,
+      dailyDate: key => key.split('-').reverse().join('.'),
+      dailyLab: (d, name) => 'Nivelul zilei · ' + d + ' · ' + name,
+      dailyClear: 'NIVELUL ZILEI',
+      dailyDone: 'TRECUT',
+      dailyClear3: 'Poți copia rezultatul cu „Copiază”.',
+      dailyBack: 'apasă / atinge ca să te întorci la niveluri',
+      dailyRetry: (d, streak, hits, best) => 'Nivelul zilei · ' + d + ' — ' + streak + '/' + hits + (best ? ' — cel mai bine ' + best + '%' : '') + ' — apasă / atinge ca să reiei',
+      copy: 'Copiază',
+      copied: 'Copiat!',
+      copyFail: 'Nu am putut copia. Textul: ',
+      share: (d, name, rec) => 'Aproape · ' + d + ' · Nivelul zilei „' + name + '”: ' + (rec.cleared ? 'TRECUT (' + rec.hits + '/' + rec.hits + ').' : rec.pct >= CFG.showPct ? rec.pct + '% — aproape!' : 'RATARE.'),
+      collectionN: (a, b) => 'Colecția ' + a + '/' + b,
+      colHead: 'Colecția de „Aproape”',
+      colCount: (a, b) => a + '/' + b,
+      colClose: 'Închide',
+      colLocked: '???',
+      titleLine: (name, isNew) => (isNew ? '★ Titlu nou: „' : 'Titlu: „') + name + '”',
+      comments: {
+        near: [
+          'Frumos. Dar nu.',
+          'Pe-acolo. Nu chiar.',
+          'Aproape nu e destul.',
+          'Așa arată o ratare frumoasă.',
+          'Așa pierd oamenii.',
+          'Atinge. Nu mângâia.',
+          'Atât de aproape că te doare. Nu?',
+          'Aproapele nu se pune.',
+          'Aici erai. Aici trebuia.',
+          'Excelent. Pentru o ratare.',
+          'O linie de păr. A ta.',
+          'Efort. Rezultat zero.',
+          'Te-am văzut că ai ezitat.',
+          'Cel mai frumos eșec de azi.'
+        ],
+        miss: [
+          'Nu.',
+          'Pe lângă.',
+          'Nici măcar aproape.',
+          'Ai încercat. Puțin.',
+          'Asta nu a fost aproape.',
+          'Zero. Curat.',
+          'Joacă și tu cu atenția.',
+          'Nu toate pot fi aproape.'
+        ]
+      }
+    },
+    en: {
+      docTitle: 'Almost!',
+      title: 'ALMOST',
+      idleLine2: 'Stop the bar on the green zone.',
+      tapStart: 'Tap / click to start',
+      tapStop: 'Tap / click to stop the bar',
+      hit: 'GOOD!',
+      hit2: n => n > 1 ? n + ' in a row' : '',
+      near: 'ALMOST!',
+      miss: 'MISS',
+      missBare: 'MISS.',
+      clear: 'LEVEL CLEAR',
+      win: 'YOU FINISHED',
+      win2: 'the handmade levels',
+      win3: 'From now on, the machine makes the levels.',
+      winAll: 'YOU FINISHED',
+      winAll2: 'all 999 levels',
+      winAll3: 'Nothing left to unlock.',
+      timeout: 'MISS',
+      sleep: 'you fell asleep',
+      levelLab: (n, name) => 'Level ' + n + ' · ' + name,
+      bestLine: b => 'closest · best streak ' + b,
+      levelAria: n => 'Level ' + n,
+      prevPage: 'Previous page',
+      nextPage: 'Next page',
+      sound: 'Sound',
+      soundOff: 'Muted',
+      soundTitle: 'Turn sound off',
+      soundTitleOff: 'Turn sound on',
+      next: name => 'Next: ' + name,
+      cont: 'tap / click to continue',
+      again: 'tap / click to start again',
+      retry: (n, name, s, hits) => 'Level ' + n + ' · ' + name + ' — ' + s + '/' + hits + ' — tap / click to retry',
+      brake: 'Brake',
+      brakeOn: 'Brake…',
+      langBtn: 'RO',
+      daily: 'Daily',
+      dailyTitle: name => 'Daily level: ' + name,
+      dailyDate: key => key,
+      dailyLab: (d, name) => 'Daily level · ' + d + ' · ' + name,
+      dailyClear: 'DAILY LEVEL',
+      dailyDone: 'CLEARED',
+      dailyClear3: 'You can copy the result with “Copy”.',
+      dailyBack: 'tap / click to return to the levels',
+      dailyRetry: (d, streak, hits, best) => 'Daily level · ' + d + ' — ' + streak + '/' + hits + (best ? ' — best ' + best + '%' : '') + ' — tap / click to retry',
+      copy: 'Copy',
+      copied: 'Copied!',
+      copyFail: 'Could not copy. Text: ',
+      share: (d, name, rec) => 'Almost · ' + d + ' · Daily level “' + name + '”: ' + (rec.cleared ? 'CLEARED (' + rec.hits + '/' + rec.hits + ').' : rec.pct >= CFG.showPct ? rec.pct + '% — so close!' : 'MISS.'),
+      collectionN: (a, b) => 'Collection ' + a + '/' + b,
+      colHead: 'The “Almost” collection',
+      colCount: (a, b) => a + '/' + b,
+      colClose: 'Close',
+      colLocked: '???',
+      titleLine: (name, isNew) => (isNew ? '★ New title: “' : 'Title: “') + name + '”',
+      comments: {
+        near: [
+          'Nice. But no.',
+          'Getting warm. Not quite.',
+          'Almost is not enough.',
+          'That is what a pretty miss looks like.',
+          'That is how people lose.',
+          'Hit it. Do not pet it.',
+          'So close it hurts. Right?',
+          'Almost does not count.',
+          'You were here. You had to be there.',
+          'Excellent. For a miss.',
+          'A hairline. Yours.',
+          'Effort. Zero result.',
+          'I saw you hesitate.',
+          'The prettiest failure today.'
+        ],
+        miss: [
+          'No.',
+          'Way off.',
+          'Not even close.',
+          'You tried. A little.',
+          'That was not close.',
+          'Zero. Clean.',
+          'Try paying attention.',
+          'Not all can be close.'
+        ]
+      }
+    }
+  };
+
+  // Reglaje de joc
+  const CFG = {
+    speedMax: 2.6,
+    widthMin: 0.018,
+    nearPct: 90,         // de la cat in sus apare "APROAPE!"
+    showPct: 50,         // de la cat in sus apare procentul la ratare
+    pauseHit: 0.32,      // secunde dupa o reusita
+    pauseNear: 0.65,     // secunde de freeze la "APROAPE!"
+    lockRestart: 0.18,   // protectie contra dublu-tap
+    targetLo: 0.20,      // centrul tintei nu mai aproape de 0.20 de margine
+    targetHi: 0.80,
+    profMin: 0.60,       // viteza la capetele pistei, fata de viteza de baza
+    profAmp: 0.80,       // cat de mult creste viteza spre mijlocul pistei
+    moveAmp: 0.05,       // cat de mult se duce tinta stanga-dreapta
+    moveOmega: 1.8,      // cat de repede se duce (radiani pe secunda)
+    quoteRepeat: 5,      // cate replici recente nu se repeta
+    jumpAt: 0.55,        // la cate secunde sare tinta (nivelul 4)
+    bar2Speed: 1.25,     // a doua bara e mai rapida (nivelul 5)
+    brakeTime: 2,        // cat tine frana
+    brakeFactor: 0.5,    // cat de mult incetineste frana
+    slide: 0.06,         // cat aluneca bara dupa oprire (nivelul 6)
+    shyDist: 0.18,       // la ce distanta fuge tinta de bara (nivelul 7)
+    shySpeed: 0.32,      // cat de repede fuge tinta
+    heartAmp: 0.28,      // cat de mult creste/scade tinta (nivelul 8)
+    heartOmega: 6.0      // cat de repede respira tinta
+  };
+
+  // Colecția de „Aproape”: fiecare procent de la 90 la 99 are un nume
+  const TITLES = [
+    { p: 90, ro: 'Pe-aproape', en: 'Close-ish' },
+    { p: 91, ro: 'La doi pași', en: 'Two steps away' },
+    { p: 92, ro: 'La o palmă', en: "A palm's width" },
+    { p: 93, ro: 'Cu un deget', en: 'A finger short' },
+    { p: 94, ro: 'Un milimetru', en: 'One millimetre' },
+    { p: 95, ro: 'Cu vârful unghiei', en: 'By a fingernail' },
+    { p: 96, ro: 'Un fir de păr', en: "A hair's width" },
+    { p: 97, ro: 'O clipă', en: 'A blink' },
+    { p: 98, ro: 'O milisecundă', en: 'A millisecond' },
+    { p: 99, ro: 'La un pixel', en: 'One pixel away' }
+  ];
+  function titleOf(pct) {
+    for (let i = TITLES.length - 1; i >= 0; i--) if (pct >= TITLES[i].p) return TITLES[i];
+    return null;
+  }
+
+  const PAD = 0.07;      // spatiu gol la capetele pistei, fractie din latime
+  let W = 0, H = 0;
+
+  let bestRun = readInt(ls.get(LS_BEST), 0, 999, 0);
+  let bestNear = readInt(ls.get(LS_NEAR), 0, 99, 0);
+  let titles = (() => {
+    try {
+      const a = JSON.parse(ls.get(LS_TITLES) || '[]');
+      return Array.isArray(a) ? [...new Set(a.filter(p => TITLES.some(t => t.p === p)))].sort((x, y) => x - y) : [];
+    } catch (e) { return []; }
+  })();
+  let dailyRec = (() => {
+    try {
+      const r = JSON.parse(ls.get(LS_DAILY) || 'null');
+      if (!r || typeof r.date !== 'string') return null;
+      const p = Math.floor(+r.pct);
+      return {
+        date: r.date,
+        pct: Number.isFinite(p) && p < 100 ? Math.max(0, Math.min(99, p)) : 0,
+        cleared: !!r.cleared,
+        streak: Math.max(0, Math.floor(+r.streak) || 0),
+        hits: Math.max(0, Math.floor(+r.hits) || 0)
+      };
+    } catch (e) { return null; }
+  })();
+  let UNLOCKED = Math.min(MAX_LEVEL, readInt(ls.get(LS_LEVEL), 1, Number.MAX_SAFE_INTEGER, 1));
+  let lang = ls.get(LS_LANG) || ((navigator.language || 'ro').toLowerCase().startsWith('ro') ? 'ro' : 'en');
+  if (lang !== 'ro' && lang !== 'en') lang = 'ro';
+  let soundOn = ls.get(LS_SOUND) !== '0';
+
+  const G = {
+    state: 'idle',       // idle | run | pause | near | clear | win | over
+    level: UNLOCKED,
+    daily: null,         // { key, n, def } când joci nivelul zilei
+    page: 0,             // pagina de puncte de nivel (cate 6)
+    pos: 0,              // 0..1 pe pista (bara 1)
+    dir: 1,
+    pos2: 1,             // a doua bara (nivelul 5)
+    dir2: -1,
+    speed: 0.55,
+    width: 0.30,
+    x0: 0.35, x1: 0.65,  // tinta, in coordonate de pista
+    cx: 0.50,            // centrul de baza al tintei
+    amp: 0,              // cat se poate duce tinta fata de centrul de baza
+    phase: 0,            // faza miscarii tintei
+    moving: false,
+    streak: 0,
+    timer: 0,
+    lock: 0,
+    flashT: 0,
+    effW: 0.30,          // latimea tintei acum (la Inima creste si scade)
+    hPhase: 0,           // faza respiratiei tintei
+    clockT: 0,           // cat a trecut din runda (nivelul Ceas)
+    roundT: 0,           // cat a trecut din runda curenta
+    jumped: false,       // tinta a sarit in runda asta
+    brake: 0,            // cate frane mai ai
+    brakeT: 0,           // cat mai tine frana
+    msg: null,           // { kind, ... }
+    sub: null            // { key, ... }
+  };
+
+  const recentQuotes = [];
+
+  function resize() {
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const r = cv.getBoundingClientRect();
+    W = r.width; H = r.height;
+    cv.width = Math.round(W * dpr);
+    cv.height = Math.round(H * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+  window.addEventListener('resize', resize);
+  // canvas-ul CSS se poate micșora și când eticheta din HUD se împarte pe două rânduri
+  if (window.ResizeObserver) new ResizeObserver(resize).observe(cv);
+
+  const trackX = p => PAD * W + p * (1 - 2 * PAD) * W;
+  const trackY = () => H * 0.5;
+
+  function placeTarget() {
+    const L = levelDef(G.level);
+    const w = L.heart ? Math.max(CFG.widthMin, G.width * (1 + CFG.heartAmp * Math.sin(G.hPhase))) : G.width;
+    const lo = CFG.targetLo + w / 2;
+    const hi = CFG.targetHi - w / 2;
+    let c = G.cx;
+    if (G.moving) c += G.amp * Math.sin(G.phase);
+    c = Math.max(lo, Math.min(hi, c));
+    G.x0 = c - w / 2;
+    G.x1 = c + w / 2;
+    G.effW = w;
+  }
+
+  function newTarget() {
+    const L = levelDef(G.level);
+    const w = G.width;
+    const lo = CFG.targetLo + w / 2;
+    const hi = CFG.targetHi - w / 2;
+    const c = L.double ? 0.5 : lo + Math.random() * (hi - lo);
+    G.cx = c;
+    G.amp = Math.min(CFG.moveAmp, c - lo, hi - c);
+    G.phase = Math.random() * Math.PI * 2;
+    G.hPhase = 0;
+    G.moving = L.moveAfter > 0 && G.streak >= L.moveAfter;
+    placeTarget();
+  }
+
+  // viteza barei depinde de pozitia pe pista: incet la capete, repede la mijloc
+  // nivelul 1 nu are ritm: viteza e constanta
+  function speedAt(p) {
+    const L = levelDef(G.level);
+    if (!L.rhythm) return 1;
+    const q = Math.max(0, Math.min(1, p));
+    return CFG.profMin + CFG.profAmp * Math.sin(Math.PI * q);
+  }
+
+  // --- comentatorul sec ---
+  function pickQuote(kind) {
+    const n = I18N.ro.comments[kind].length;
+    let avail = [];
+    for (let i = 0; i < n; i++) if (!recentQuotes.includes(kind + i)) avail.push(i);
+    if (!avail.length) avail = [...Array(n).keys()];
+    const idx = avail[Math.floor(Math.random() * avail.length)];
+    recentQuotes.push(kind + idx);
+    while (recentQuotes.length > CFG.quoteRepeat) recentQuotes.shift();
+    return idx;
+  }
+
+  // --- mesaje ---
+  function renderMsg() {
+    const T = I18N[lang], m = G.msg;
+    if (!m) { msgEl.className = ''; line1.textContent = ''; line2.textContent = ''; line3.textContent = ''; line4.textContent = ''; return; }
+    let a = '', b = '', c = '', d = '', cls = '';
+    if (m.kind === 'idle') {
+      const L = levelDef(G.level);
+      cls = 'show-idle'; a = T.title; b = L.rule ? L.rule[lang] : T.idleLine2;
+    }
+    else if (m.kind === 'hit') { cls = 'show-hit'; a = T.hit; b = T.hit2(m.streak); }
+    else if (m.kind === 'near') {
+      cls = 'show-near'; a = T.near; b = m.pct + '%'; c = T.comments.near[m.qi];
+      if (m.title) { const ti = titleOf(m.title); if (ti) d = T.titleLine(ti[lang], m.isNew); }
+    }
+    else if (m.kind === 'miss') { cls = 'show-miss'; a = T.miss; b = m.pct + '%'; c = T.comments.miss[m.qi]; }
+    else if (m.kind === 'missBare') { cls = 'show-miss'; a = T.missBare; c = T.comments.miss[m.qi]; }
+    else if (m.kind === 'timeout') { cls = 'show-miss'; a = T.timeout; b = T.sleep; c = T.comments.miss[m.qi]; }
+    else if (m.kind === 'clear') { cls = 'show-hit'; a = T.clear; b = m.streak + '/' + m.hits; c = T.next(levelDef(m.next)[lang]); }
+    else if (m.kind === 'win') { cls = 'show-near'; a = T.win; b = T.win2; c = T.win3; }
+    else if (m.kind === 'winAll') { cls = 'show-near'; a = T.winAll; b = T.winAll2; c = T.winAll3; }
+    else if (m.kind === 'dailyClear') { cls = 'show-hit'; a = T.dailyClear; b = T.dailyDone + ' ' + m.streak + '/' + m.hits; c = T.dailyClear3; }
+    msgEl.className = cls;
+    line1.textContent = a;
+    line2.textContent = b;
+    line3.textContent = c;
+    line4.textContent = d;
+  }
+
+  function renderSub() {
+    const T = I18N[lang], s = G.sub;
+    if (!s) { subEl.textContent = ''; return; }
+    if (s.key === 'retry') subEl.textContent = T.retry(s.n, levelDef(s.n)[lang], s.streak, s.hits);
+    else if (s.key === 'dailyRetry') subEl.textContent = T.dailyRetry(T.dailyDate(G.daily ? G.daily.key : todayKey()), s.streak, s.hits, s.best);
+    else if (s.key === 'rule') { const L = levelDef(s.level); subEl.textContent = L.rule ? L.rule[lang] : T.tapStop; }
+    else subEl.textContent = T[s.key];
+  }
+
+  function updateHud() {
+    const T = I18N[lang], L = levelDef(G.level);
+    progressEl.textContent = (G.state === 'idle' ? 0 : G.streak) + '/' + L.hits;
+    levelLabEl.textContent = G.daily ? T.dailyLab(T.dailyDate(G.daily.key), L[lang]) : T.levelLab(G.level, L[lang]);
+    nearBestEl.textContent = bestNear ? bestNear + '%' : '—';
+    bestEl.textContent = T.bestLine(bestRun);
+  }
+
+  function renderControls() {
+    const T = I18N[lang];
+    brakeBtn.textContent = (G.brakeT > 0 ? T.brakeOn : T.brake) + (G.brake > 0 && G.state === 'run' && G.brakeT <= 0 ? ' · ' + G.brake : '');
+    brakeBtn.disabled = !(G.state === 'run' && G.brake > 0 && G.brakeT <= 0);
+    brakeBtn.classList.toggle('on', G.brakeT > 0);
+    soundBtn.textContent = soundOn ? T.sound : T.soundOff;
+    soundBtn.setAttribute('aria-pressed', soundOn ? 'true' : 'false');
+    soundBtn.title = soundOn ? T.soundTitle : T.soundTitleOff;
+    langBtn.textContent = T.langBtn;
+    langBtn.title = lang === 'ro' ? 'English' : 'Română';
+    const rec = dailyToday();
+    dailyBtn.textContent = T.daily + (rec ? (rec.cleared ? ' ✓' : ' · ' + rec.pct + '%') : '');
+    dailyBtn.title = T.dailyTitle(dailyDef().def[lang]);
+    shareBtn.hidden = !rec;
+    shareBtn.textContent = T.copy;
+    colBtn.textContent = T.collectionN(titles.length, TITLES.length);
+    colBtn.disabled = G.state === 'run' || G.state === 'pause' || G.state === 'near' || !collectionEl.hidden;
+    const first = G.page * 6 + 1;
+    lvBtns.forEach((b, i) => {
+      const n = first + i;
+      b.textContent = n;
+      b.setAttribute('aria-label', T.levelAria(n));
+      b.disabled = n > UNLOCKED;
+      b.classList.toggle('cur', !G.daily && n === G.level);
+      b.classList.toggle('done', n < UNLOCKED);
+    });
+    pgBtns[0].disabled = G.page <= 0;
+    pgBtns[1].disabled = first + 6 > UNLOCKED;
+    pgBtns[0].setAttribute('aria-label', T.prevPage);
+    pgBtns[1].setAttribute('aria-label', T.nextPage);
+    document.documentElement.lang = lang;
+    document.title = T.docTitle;
+    if (!collectionEl.hidden) renderCollection();
+  }
+
+  function renderAll() {
+    renderMsg();
+    renderSub();
+    updateHud();
+    renderControls();
+  }
+
+  // --- sunet (simplu, fara fisiere) ---
+  let ac = null;
+  function initAudio() {
+    if (!soundOn) return;
+    if (!ac) {
+      try { ac = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { ac = null; }
+    }
+    if (ac && ac.state === 'suspended') ac.resume();
+  }
+  function beep(freq, dur, type, gain) {
+    if (!ac || !soundOn) return;
+    try {
+      const o = ac.createOscillator();
+      const g = ac.createGain();
+      o.type = type;
+      o.frequency.value = freq;
+      g.gain.setValueAtTime(gain, ac.currentTime);
+      g.gain.exponentialRampToValueAtTime(0.0001, ac.currentTime + dur);
+      o.connect(g);
+      g.connect(ac.destination);
+      o.start();
+      o.stop(ac.currentTime + dur);
+    } catch (e) {}
+  }
+
+  // --- nivelul zilei ---
+  function pad2(x) { return (x < 10 ? '0' : '') + x; }
+  function todayKey() {
+    // data UTC: toată lumea are același nivel al zilei în același timp
+    const d = new Date();
+    return d.getUTCFullYear() + '-' + pad2(d.getUTCMonth() + 1) + '-' + pad2(d.getUTCDate());
+  }
+  function dateSeed(key) {
+    let h = 2166136261;
+    for (let i = 0; i < key.length; i++) { h ^= key.charCodeAt(i); h = Math.imul(h, 16777619) >>> 0; }
+    return h >>> 0;
+  }
+  let dailyCache = null;
+  function dailyDef() {
+    const key = todayKey();
+    if (dailyCache && dailyCache.key === key) return dailyCache;
+    const h = dateSeed(key);
+    const n = 16 + (h % 25); // același nivel pentru toți, în ziua respectivă; arată ca un nivel generat
+    const def = genLevel(n, (h ^ 0x9e3779b9) >>> 0);
+    dailyCache = { key, n, def };
+    return dailyCache;
+  }
+  function dailyToday() {
+    return dailyRec && dailyRec.date === todayKey() ? dailyRec : null;
+  }
+  function recordDaily(cleared, pct) {
+    if (!G.daily) return;
+    const key = G.daily.key || todayKey();
+    const L = levelDef(G.level);
+    let rec = dailyRec && dailyRec.date === key ? dailyRec : { date: key, pct: 0, cleared: false, streak: 0, hits: L.hits };
+    rec.hits = L.hits;
+    if (!cleared && pct > rec.pct) { rec.pct = pct; rec.streak = G.streak; }
+    if (cleared) { rec.cleared = true; rec.streak = G.streak; }
+    dailyRec = rec;
+    ls.set(LS_DAILY, JSON.stringify(rec));
+  }
+  function shareText() {
+    const rec = dailyToday();
+    if (!rec) return '';
+    const T = I18N[lang];
+    return T.share(T.dailyDate(rec.date), dailyDef().def[lang], rec);
+  }
+  let toastT = 0;
+  function toast(text) {
+    toastEl.textContent = text;
+    toastEl.classList.add('on');
+    clearTimeout(toastT);
+    toastT = setTimeout(() => { toastEl.classList.remove('on'); }, 2200);
+  }
+  function copyShare() {
+    const text = shareText();
+    if (!text) return;
+    const T = I18N[lang];
+    const ok = () => toast(T.copied);
+    const bad = () => toast(T.copyFail + text);
+    const fallback = () => {
+      try {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.setAttribute('readonly', '');
+        ta.style.position = 'fixed';
+        ta.style.left = '-9999px';
+        document.body.appendChild(ta);
+        ta.select();
+        const done = !!(document.execCommand && document.execCommand('copy'));
+        document.body.removeChild(ta);
+        return done;
+      } catch (e) { return false; }
+    };
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(ok, () => { if (fallback()) ok(); else bad(); });
+    } else if (fallback()) ok(); else bad();
+  }
+  function startDaily() {
+    const D = dailyDef();
+    startLevel(D.n, D);
+  }
+
+  // --- colecția de „Aproape” ---
+  function renderCollection() {
+    const T = I18N[lang];
+    colHeadEl.textContent = T.colHead;
+    colCountEl.textContent = T.colCount(titles.length, TITLES.length);
+    colCloseEl.textContent = T.colClose;
+    colListEl.textContent = '';
+    for (const t of TITLES) {
+      const own = titles.includes(t.p);
+      const row = document.createElement('div');
+      row.className = 'row' + (own ? ' own' : '');
+      const p = document.createElement('span'); p.className = 'p'; p.textContent = t.p + '%';
+      const n = document.createElement('span'); n.className = 'n'; n.textContent = own ? t[lang] : T.colLocked;
+      const s = document.createElement('span'); s.className = 's'; s.textContent = own ? '✓' : '';
+      row.append(p, n, s);
+      colListEl.appendChild(row);
+    }
+  }
+  let collectionReturnFocus = null;
+  function openCollection() {
+    if (G.state === 'run' || G.state === 'pause' || G.state === 'near' || !collectionEl.hidden) return;
+    collectionReturnFocus = document.activeElement;
+    collectionEl.hidden = false;
+    renderControls();
+    colCloseEl.focus();
+  }
+  function closeCollection() {
+    if (collectionEl.hidden) return;
+    collectionEl.hidden = true;
+    renderControls();
+    const f = collectionReturnFocus;
+    collectionReturnFocus = null;
+    if (f && typeof f.focus === 'function' && document.contains(f)) f.focus();
+  }
+
+  function goIdle() {
+    G.daily = null; dailyCur = null;
+    G.level = UNLOCKED;
+    G.page = Math.floor((UNLOCKED - 1) / 6);
+    G.state = 'idle';
+    const L = levelDef(G.level);
+    G.streak = 0; G.speed = L.base; G.width = L.width0;
+    G.dir = 1; G.pos = 0; G.pos2 = 1; G.dir2 = -1;
+    G.roundT = 0; G.jumped = false; G.clockT = 0; G.hPhase = 0;
+    G.flashT = 0; G.lock = 0; G.brake = 0; G.brakeT = 0;
+    newTarget();
+    G.msg = { kind: 'idle' };
+    G.sub = { key: 'tapStart' };
+    renderAll();
+  }
+
+  // --- stari ---
+  function startLevel(n, daily) {
+    n = Math.max(1, Math.min(MAX_LEVEL, Math.floor(+n) || 1));
+    dailyCur = daily || null;
+    G.daily = daily || null;
+    G.level = n;
+    G.page = G.daily ? Math.floor((UNLOCKED - 1) / 6) : Math.floor((n - 1) / 6);
+    const L = levelDef(n);
+    G.state = 'run';
+    G.streak = 0;
+    G.speed = L.base;
+    G.width = L.width0;
+    G.dir = 1; G.pos = 0;
+    G.pos2 = 1; G.dir2 = -1;
+    G.flashT = 0; G.lock = 0;
+    G.roundT = 0; G.jumped = false; G.clockT = 0; G.hPhase = 0;
+    G.brake = n > 1 ? 1 : 0; G.brakeT = 0;
+    G.msg = null;
+    G.sub = { key: 'rule', level: n };
+    newTarget();
+    renderAll();
+  }
+
+  function nextRound() {
+    G.dir *= -1;
+    G.pos = G.dir > 0 ? 0 : 1;
+    G.pos2 = 1 - G.pos;
+    G.dir2 = -G.dir;
+    G.roundT = 0; G.jumped = false; G.clockT = 0;
+    newTarget();
+    G.msg = null;
+    G.sub = { key: 'rule', level: G.level };
+    G.state = 'run';
+    renderAll();
+  }
+
+  function endRun() {
+    G.state = 'over';
+    G.lock = CFG.lockRestart;
+    if (G.daily) {
+      const rec = dailyToday();
+      G.sub = { key: 'dailyRetry', streak: G.streak, hits: levelDef(G.level).hits, best: rec ? rec.pct : 0 };
+    } else {
+      G.sub = { key: 'retry', n: G.level, streak: G.streak, hits: levelDef(G.level).hits };
+    }
+    renderAll();
+  }
+
+  function levelCleared() {
+    beep(880, 0.12, 'sine', 0.06);
+    G.lock = CFG.lockRestart;
+    if (G.daily) {
+      recordDaily(true);
+      G.msg = { kind: 'dailyClear', streak: G.streak, hits: levelDef(G.level).hits };
+      G.sub = { key: 'dailyBack' };
+      G.state = 'dailyClear';
+      renderAll();
+      return;
+    }
+    const next = Math.min(MAX_LEVEL, G.level + 1);
+    if (next > UNLOCKED) { UNLOCKED = next; ls.set(LS_LEVEL, UNLOCKED); }
+    if (G.level === LEVELS.length) {
+      // ai terminat nivelurile făcute de mână; urmează cele generate
+      G.msg = { kind: 'win' };
+      G.sub = { key: 'cont' };
+      G.state = 'win';
+    } else if (G.level >= MAX_LEVEL) {
+      // ai terminat și ultimul nivel generat
+      G.msg = { kind: 'winAll' };
+      G.sub = { key: 'again' };
+      G.state = 'winAll';
+    } else {
+      G.msg = { kind: 'clear', streak: G.streak, hits: levelDef(G.level).hits, next };
+      G.sub = { key: 'cont' };
+      G.state = 'clear';
+    }
+    renderAll();
+  }
+
+  function useBrake() {
+    if (G.state !== 'run' || G.brake <= 0 || G.brakeT > 0) return;
+    G.brake--;
+    G.brakeT = CFG.brakeTime;
+    beep(300, 0.12, 'triangle', 0.05);
+    renderControls();
+  }
+
+  function setLang(l) {
+    lang = l === 'en' ? 'en' : 'ro';
+    ls.set(LS_LANG, lang);
+    renderAll();
+  }
+
+  function setSound(on) {
+    soundOn = !!on;
+    ls.set(LS_SOUND, soundOn ? '1' : '0');
+    if (soundOn) initAudio();
+    else if (ac && ac.state === 'running') { try { ac.suspend().catch(() => {}); } catch (e) {} }
+    renderControls();
+  }
+
+  function stopAndJudge() {
+    const L = levelDef(G.level);
+    // la Ulei, bara alunecă după oprire (și sare înapoi dacă iese din pistă)
+    const endPos = (p, dir) => {
+      if (!L.slide) return p;
+      let q = p + dir * CFG.slide;
+      if (q > 1) q = 2 - q; else if (q < 0) q = -q;
+      return Math.max(0, Math.min(1, q));
+    };
+    const p1 = endPos(G.pos, G.dir);
+    G.pos = p1;
+    const p2 = L.double ? endPos(G.pos2, G.dir2) : null;
+    if (p2 !== null) G.pos2 = p2;
+    const gapOf = p => (p >= G.x0 && p <= G.x1) ? 0 : (p < G.x0 ? G.x0 - p : p - G.x1);
+    const gap1 = gapOf(p1);
+    const gap2 = p2 === null ? 0 : gapOf(p2);
+
+    if (gap1 === 0 && gap2 === 0) {
+      // reușită
+      G.streak++;
+      if (G.streak > bestRun) {
+        bestRun = G.streak;
+        ls.set(LS_BEST, bestRun);
+      }
+      G.speed = Math.min(CFG.speedMax, G.speed * L.up);
+      G.width = Math.max(CFG.widthMin, G.width * L.shrink);
+      G.flashT = 0.25;
+      beep(660, 0.06, 'sine', 0.05);
+      if (G.streak >= L.hits) { levelCleared(); return; }
+      G.moving = L.moveAfter > 0 && G.streak >= L.moveAfter;
+      placeTarget();
+      G.msg = { kind: 'hit', streak: G.streak };
+      G.sub = null;
+      G.state = 'pause';
+      G.timer = CFG.pauseHit;
+      renderAll();
+      return;
+    }
+
+    // ratare: cat la suta din latimea tintei ai ratat (la doua bare, cea mai slaba)
+    const gap = Math.max(gap1, gap2);
+    const pct = Math.max(0, Math.min(99, Math.round(100 * (1 - gap / G.effW))));
+    if (pct > bestNear) {
+      bestNear = pct;
+      ls.set(LS_NEAR, bestNear);
+    }
+    if (G.daily) recordDaily(false, pct);
+    if (pct >= CFG.nearPct) {
+      beep(170, 0.35, 'sawtooth', 0.06);
+      const ti = titleOf(pct);
+      const isNew = !!ti && !titles.includes(ti.p);
+      if (isNew) {
+        titles.push(ti.p); titles.sort((a, b) => a - b);
+        ls.set(LS_TITLES, JSON.stringify(titles));
+      }
+      G.msg = { kind: 'near', pct, qi: pickQuote('near'), title: ti ? ti.p : 0, isNew };
+      G.sub = null;
+      G.state = 'near';
+      G.timer = CFG.pauseNear;
+      renderAll();
+    } else if (pct >= CFG.showPct) {
+      beep(120, 0.18, 'sawtooth', 0.06);
+      G.msg = { kind: 'miss', pct, qi: pickQuote('miss') };
+      G.sub = null;
+      endRun();
+    } else {
+      beep(120, 0.18, 'sawtooth', 0.06);
+      G.msg = { kind: 'missBare', pct, qi: pickQuote('miss') };
+      G.sub = null;
+      endRun();
+    }
+  }
+
+  function timeOut() {
+    beep(120, 0.18, 'sawtooth', 0.06);
+    G.msg = { kind: 'timeout', pct: 0, qi: pickQuote('miss') };
+    G.sub = null;
+    endRun();
+  }
+
+  // --- input ---
+  const isControl = (t) => !!(t && t.closest && t.closest('button, a, input, select, textarea, [contenteditable]'));
+  function onInput(e) {
+    if (!collectionEl.hidden) {
+      if (e.type === 'keydown') {
+        if (e.code === 'Escape') { e.preventDefault(); closeCollection(); return; }
+        if (e.code === 'Tab') { e.preventDefault(); colCloseEl.focus(); return; }
+        if ((e.code === 'Space' || e.code === 'Enter') && !isControl(e.target)) { e.preventDefault(); closeCollection(); return; }
+      }
+      return;
+    }
+    if (e.type === 'pointerdown') {
+      if (e.button !== 0) return;      // doar click stânga sau atingere
+      if (isControl(e.target)) return; // butoanele au propriul handler de click
+    }
+    if (e.type === 'keydown') {
+      if (isControl(e.target)) return; // Space/Enter pe un buton activizează butonul
+      if (e.code === 'KeyB') {
+        e.preventDefault();
+        if (!e.repeat) { initAudio(); useBrake(); }
+        return;
+      }
+      if (e.code !== 'Space' && e.code !== 'Enter') return;
+      e.preventDefault();
+      if (e.repeat) return;
+    }
+    initAudio();
+
+    if (G.state === 'idle') { startLevel(G.level); return; }
+    if (G.state === 'run') { stopAndJudge(); return; }
+    if (G.state === 'over' && G.lock <= 0) { startLevel(G.level, G.daily); return; }
+    if (G.state === 'clear' && G.lock <= 0) { startLevel(G.msg.next); return; }
+    if (G.state === 'win' && G.lock <= 0) { startLevel(G.level + 1); return; }
+    if (G.state === 'dailyClear' && G.lock <= 0) { goIdle(); return; }
+    if (G.state === 'winAll' && G.lock <= 0) { startLevel(MAX_LEVEL); return; }
+  }
+  window.addEventListener('pointerdown', onInput);
+  window.addEventListener('keydown', onInput);
+
+  // --- butoane ---
+  // un buton se activează cu click (mouse, atingere, Enter/Space de la tastatură)
+  function onButton(btn, fn, gameAction) {
+    btn.addEventListener('click', (e) => {
+      initAudio();
+      fn(e);
+      // după un click cu mouse/atingere, focusul iese din buton ca Space să controleze bara
+      if (gameAction || e.detail > 0) btn.blur();
+    });
+  }
+  const lvBtns = [], pgBtns = [];
+  const mkPg = (dir) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'pg';
+    b.textContent = dir < 0 ? '‹' : '›';
+    onButton(b, () => {
+      if (dir < 0 && G.page > 0) { G.page--; renderControls(); }
+      if (dir > 0 && (G.page + 1) * 6 + 1 <= UNLOCKED) { G.page++; renderControls(); }
+    });
+    pgBtns.push(b);
+    return b;
+  };
+  dotsEl.appendChild(mkPg(-1));
+  for (let i = 0; i < 6; i++) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'lv';
+    b.textContent = i + 1;
+    onButton(b, () => {
+      const n = G.page * 6 + i + 1;
+      if (n <= UNLOCKED) startLevel(n);
+    }, true);
+    lvBtns.push(b);
+    dotsEl.appendChild(b);
+  }
+  dotsEl.appendChild(mkPg(1));
+  onButton(brakeBtn, () => useBrake(), true);
+  onButton(langBtn, () => setLang(lang === 'ro' ? 'en' : 'ro'));
+  onButton(soundBtn, () => setSound(!soundOn));
+  onButton(dailyBtn, () => startDaily(), true);
+  onButton(shareBtn, () => copyShare());
+  onButton(colBtn, () => openCollection());
+  collectionEl.addEventListener('pointerdown', (e) => {
+    e.stopPropagation();
+    if (e.target === collectionEl) closeCollection();
+  });
+  onButton(colCloseEl, () => closeCollection());
+
+  // --- desen ---
+  function roundRect(x, y, w, h, r) {
+    r = Math.min(r, w / 2, h / 2);
+    ctx.beginPath();
+    ctx.moveTo(x + r, y);
+    ctx.arcTo(x + w, y, x + w, y + h, r);
+    ctx.arcTo(x + w, y + h, x, y + h, r);
+    ctx.arcTo(x, y + h, x, y, r);
+    ctx.arcTo(x, y, x + w, y, r);
+    ctx.closePath();
+  }
+
+  function drawBar(bx, color) {
+    const y = trackY();
+    // pe ecranele scunde bara se micșorează, ca să nu intre peste text
+    const k = Math.max(0.55, Math.min(1, H / 420));
+    ctx.fillStyle = color;
+    roundRect(bx - 5 * k, y - 36 * k, 10 * k, 72 * k, 5 * k);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.moveTo(bx, y - 44 * k);
+    ctx.lineTo(bx - 7 * k, y - 54 * k);
+    ctx.lineTo(bx + 7 * k, y - 54 * k);
+    ctx.closePath();
+    ctx.fill();
+  }
+
+  function draw() {
+    ctx.clearRect(0, 0, W, H);
+    const y = trackY();
+    const th = 16;
+    const tx0 = trackX(0);
+    const tx1 = trackX(1);
+    const tw = tx1 - tx0;
+    const L = levelDef(G.level);
+
+    // pista
+    roundRect(tx0, y - th / 2, tw, th, 8);
+    ctx.fillStyle = '#232730';
+    ctx.fill();
+
+    // tinta
+    const zx = trackX(G.x0);
+    const zw = Math.max(4, trackX(G.x1) - zx);
+    const zy = y - th / 2 - 6;
+    const zh = th + 12;
+    roundRect(zx, zy, zw, zh, 10);
+    ctx.fillStyle = G.flashT > 0 ? 'rgba(61,220,132,.55)' : 'rgba(61,220,132,.20)';
+    ctx.fill();
+    ctx.strokeStyle = '#3ddc84';
+    ctx.lineWidth = 2;
+    roundRect(zx, zy, zw, zh, 10);
+    ctx.stroke();
+
+    // linia din mijlocul tintei
+    ctx.fillStyle = 'rgba(61,220,132,.55)';
+    ctx.fillRect(trackX((G.x0 + G.x1) / 2) - 1, zy + 4, 2, zh - 8);
+
+    // la Ceas: timpul rămas
+    if (L.clock && G.state === 'run') {
+      const left = Math.max(0, 1 - G.clockT / L.clock);
+      ctx.fillStyle = 'rgba(255,210,74,.22)';
+      ctx.fillRect(tx0, y + 34, tw, 4);
+      ctx.fillStyle = '#ffd24a';
+      ctx.fillRect(tx0, y + 34, tw * left, 4);
+    }
+
+    // barele
+    drawBar(trackX(G.pos), G.brakeT > 0 ? '#4ab3ff' : '#f4f6fb');
+    if (L.double) drawBar(trackX(G.pos2), '#4ab3ff');
+  }
+
+  // --- bucla ---
+  let last = performance.now();
+  function frame(now) {
+    const dt = Math.min(0.05, (now - last) / 1000);
+    last = now;
+
+    if (G.lock > 0) G.lock -= dt;
+    if (G.flashT > 0) G.flashT -= dt;
+
+    if (G.state === 'run') {
+      if (G.brakeT > 0) {
+        G.brakeT -= dt;
+        if (G.brakeT <= 0) { G.brakeT = 0; renderControls(); }
+      }
+      const L = levelDef(G.level);
+      const bf = G.brakeT > 0 ? CFG.brakeFactor : 1;
+      if (G.moving) {
+        G.phase += CFG.moveOmega * dt;
+        placeTarget();
+      }
+      if (L.heart) {
+        G.hPhase += CFG.heartOmega * dt;
+        placeTarget();
+      }
+      if (L.shy && Math.abs(G.cx - G.pos) < CFG.shyDist) {
+        // ținta fuge de bară: în direcția opusă barei, dar rămâne în zona permisă
+        const away = G.cx >= G.pos ? 1 : -1;
+        const lo = CFG.targetLo + G.width / 2, hi = CFG.targetHi - G.width / 2;
+        G.cx = Math.max(lo, Math.min(hi, G.cx + away * CFG.shySpeed * dt));
+        placeTarget();
+      }
+      const prevPos = G.pos;
+      const tx0 = G.x0, tx1 = G.x1;
+      const inTarget = (p) => p >= tx0 && p <= tx1;
+      const wasIn = inTarget(prevPos);
+      let bounced = false;
+      G.pos += G.dir * G.speed * speedAt(G.pos) * bf * dt;
+      if (G.pos >= 1) { G.pos = 1; G.dir = -1; bounced = true; }
+      else if (G.pos <= 0) { G.pos = 0; G.dir = 1; bounced = true; }
+      if (L.double) {
+        G.pos2 += G.dir2 * G.speed * CFG.bar2Speed * speedAt(G.pos2) * bf * dt;
+        if (G.pos2 >= 1) { G.pos2 = 1; G.dir2 = -1; }
+        else if (G.pos2 <= 0) { G.pos2 = 0; G.dir2 = 1; }
+      }
+      G.roundT += dt;
+      // dacă ținta tocmai s-a mutat (sare sau sare de perete), nu mai judecăm trecerea față de ținta veche
+      let targetMoved = false;
+      if (L.jump && !G.jumped && G.roundT >= CFG.jumpAt) {
+        G.jumped = true;
+        newTarget();
+        targetMoved = true;
+        beep(520, 0.05, 'square', 0.04);
+      }
+      if (L.bounceJump && bounced) {
+        newTarget();
+        targetMoved = true;
+        beep(520, 0.05, 'square', 0.04);
+      }
+      if (L.passJump && !targetMoved) {
+        const nowIn = inTarget(G.pos);
+        const crossed = !nowIn && (wasIn || (prevPos < tx0 && G.pos > tx1) || (prevPos > tx1 && G.pos < tx0));
+        if (crossed) {
+          // la Plictisit: dacă bara trece prin țintă fără să oprești, ținta pleacă
+          newTarget();
+          beep(520, 0.05, 'square', 0.04);
+        }
+      }
+      if (L.clock) {
+        G.clockT += dt;
+        if (G.clockT >= L.clock) timeOut();
+      }
+    } else if (G.state === 'pause') {
+      G.timer -= dt;
+      if (G.timer <= 0) nextRound();
+    } else if (G.state === 'near') {
+      G.timer -= dt;
+      if (G.timer <= 0) endRun();
+    }
+
+    draw();
+    requestAnimationFrame(frame);
+  }
+
+  // --- PWA: instalare și funcționare offline ---
+  if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
+    window.addEventListener('load', () => {
+      navigator.serviceWorker.register('sw.js').catch(() => {});
+    });
+  }
+
+  // --- start ---
+  resize();
+  goIdle();
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>
