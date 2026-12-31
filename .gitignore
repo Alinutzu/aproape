@@ -5,6 +5,9 @@
 .shots/
 test.html
 
+# Materiale pentru itch.io (capturi, cover, video, zip)
+itch/
+
 # Copii de siguranță și fișiere temporare
 *.bak
 *.log
