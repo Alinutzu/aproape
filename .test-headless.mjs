@@ -671,7 +671,7 @@ const lang1 = await evalJS(`(() => {
 })()`);
 check('limba: mesajul trece pe engleză (ALMOST!)', lang1.ro.l1 === 'APROAPE!' && lang1.en.l1 === 'ALMOST!' && lang1.en.l2 === '96%' && lang1.en.state === 'near', lang1);
 check('limba: replica se traduce, același număr', lang1.en.poolEn[lang1.ro.qi] === lang1.en.l3 && lang1.en.poolRo[lang1.ro.qi] === lang1.ro.l3 && lang1.en.l3 !== lang1.ro.l3, lang1);
-check('limba: HUD, butoane și titlu în engleză', lang1.en.levelLab === 'Level 2 · Rhythm' && lang1.en.best.startsWith('closest · best ') && lang1.en.brake === 'Brake' && lang1.en.langBtn === 'RO' && lang1.en.title === 'Almost!' && lang1.en.htmlLang === 'en' && lang1.en.ls === 'en', lang1.en);
+check('limba: HUD, butoane și titlu în engleză', lang1.en.levelLab === 'Level 2 · Rhythm' && lang1.en.best.startsWith('closest · best ') && lang1.en.brake === 'Brake' && lang1.en.langBtn === 'RO' && lang1.en.title === 'A Pixel Away' && lang1.en.htmlLang === 'en' && lang1.en.ls === 'en', lang1.en);
 
 // reload: limba și progresul rămân; pornește în idle pe ultimul nivel deblocat
 const pre = await evalJS(`(() => {
@@ -681,7 +681,7 @@ const pre = await evalJS(`(() => {
 await send('Page.navigate', { url: PAGE });
 await sleep(700);
 s = await readUI();
-check('reload: limba engleză păstrată', s.line1 === 'ALMOST' && s.line2 === pre.ruleEn && s.sub === 'Tap / click to start' && s.langBtn === 'RO', { s, pre });
+check('reload: limba engleză păstrată', s.line1 === 'A PIXEL AWAY' && s.line2 === pre.ruleEn && s.sub === 'Tap / click to start' && s.langBtn === 'RO', { s, pre });
 check('reload: ultimul nivel deblocat e selectat', s.state === 'idle' && s.level === pre.n && s.levelLab === 'Level ' + pre.n + ' · ' + pre.nameEn && s.progress === '0/' + pre.hits && s.dots.length === 6 && s.dots[0].cur && s.dots[1].dis && s.pg[0] === false && s.pg[1] === true, { s, pre });
 check('reload: recordurile păstrate', s.near === pre.near && s.best === pre.best, { s, pre });
 const pg = await evalJS(`(() => {
@@ -817,7 +817,7 @@ const dailyEn = await evalJS(`(() => {
   t.setLang('ro');
   return out;
 })()`);
-check('ziua: în engleză textul și butoanele se traduc', dailyEn.share === 'Almost · ' + daily.key + ' · Daily level “' + dailyEn.nameEn + '”: CLEARED (' + dailyClear.hits + '/' + dailyClear.hits + ').' && dailyEn.dailyBtn === 'Daily ✓' && dailyEn.copy === 'Copy' && dailyEn.colBtn === 'Collection 1/10', dailyEn);
+check('ziua: în engleză textul și butoanele se traduc', dailyEn.share === 'A Pixel Away · ' + daily.key + ' · Daily level “' + dailyEn.nameEn + '”: CLEARED (' + dailyClear.hits + '/' + dailyClear.hits + ').' && dailyEn.dailyBtn === 'Daily ✓' && dailyEn.copy === 'Copy' && dailyEn.colBtn === 'Collection 1/10', dailyEn);
 
 const shareLow = await evalJS(`(() => {
   const t = window.__test;
@@ -830,7 +830,7 @@ const shareLow = await evalJS(`(() => {
     nameEn: L.en
   };
 })()`);
-check('ziua: sub 50% textul de partajat spune RATARE./MISS., nu „aproape”', shareLow.ro === 'Aproape · ' + daily.dateRo + ' · Nivelul zilei „' + daily.nameRo + '”: RATARE.' && shareLow.en === 'Almost · ' + daily.key + ' · Daily level “' + shareLow.nameEn + '”: MISS.' && shareLow.ro50 === 'Aproape · ' + daily.dateRo + ' · Nivelul zilei „' + daily.nameRo + '”: 50% — aproape!', shareLow);
+check('ziua: sub 50% textul de partajat spune RATARE./MISS., nu „aproape”', shareLow.ro === 'Aproape · ' + daily.dateRo + ' · Nivelul zilei „' + daily.nameRo + '”: RATARE.' && shareLow.en === 'A Pixel Away · ' + daily.key + ' · Daily level “' + shareLow.nameEn + '”: MISS.' && shareLow.ro50 === 'Aproape · ' + daily.dateRo + ' · Nivelul zilei „' + daily.nameRo + '”: 50% — aproape!', shareLow);
 
 await sleep(250);
 await key('Space', ' ', 32);
@@ -1003,7 +1003,7 @@ await send('Page.navigate', { url: PAGE });
 await sleep(700);
 const blockedUI = await readUI();
 const blockedClick = await evalJS(`(() => { const d = document.getElementById('sound'); const before = d.textContent; d.click(); return { before, after: d.textContent }; })()`);
-check('fără localStorage: jocul pornește și butoanele merg', blockedUI.state === 'idle' && /^(APROAPE|ALMOST)$/.test(blockedUI.line1) && blockedClick.after !== blockedClick.before, { blockedUI, blockedClick });
+check('fără localStorage: jocul pornește și butoanele merg', blockedUI.state === 'idle' && /^(APROAPE|A PIXEL AWAY)$/.test(blockedUI.line1) && blockedClick.after !== blockedClick.before, { blockedUI, blockedClick });
 await send('Page.removeScriptToEvaluateOnNewDocument', { identifier: blockedScript.identifier });
 
 // 17f. PWA: manifest, iconițe, service worker (service worker cere HTTPS sau localhost)
@@ -1153,7 +1153,7 @@ await evalJS('localStorage.setItem("aproape_level","1"); localStorage.setItem("a
 await send('Page.navigate', { url: REAL });
 await sleep(700);
 const realIdle = await readUI();
-check('pagina reală: titlu APROAPE/ALMOST, fără cârlig', /^(APROAPE|ALMOST)$/.test(realIdle.line1) && realIdle.state === null, realIdle);
+check('pagina reală: titlu APROAPE/A PIXEL AWAY, fără cârlig', /^(APROAPE|A PIXEL AWAY)$/.test(realIdle.line1) && realIdle.state === null, realIdle);
 await key('Space', ' ', 32);
 await sleep(120);
 const realRun = await readUI();
